@@ -1,0 +1,324 @@
+<h2>Data Model — User Activity Dashboard</h2>
+<p class="subtitle">Approach C: Partitioned Event Store + Materialized Aggregations</p>
+
+<style>
+.erd-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding: 8px 0;
+}
+.layer-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #888;
+  margin-bottom: 8px;
+}
+.erd-row {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.entity {
+  border-radius: 8px;
+  border: 2px solid #334155;
+  background: #1e293b;
+  min-width: 220px;
+  flex: 1;
+  max-width: 280px;
+  overflow: hidden;
+}
+.entity.accent-green { border-color: #22c55e; }
+.entity.accent-blue  { border-color: #3b82f6; }
+.entity.accent-purple{ border-color: #a855f7; }
+.entity.accent-orange{ border-color: #f97316; }
+.entity.accent-cyan  { border-color: #06b6d4; }
+.entity.accent-red   { border-color: #ef4444; }
+
+.entity-header {
+  padding: 10px 14px;
+  font-weight: 700;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: 0.02em;
+}
+.entity.accent-green .entity-header  { background: rgba(34,197,94,0.15);  color: #86efac; }
+.entity.accent-blue  .entity-header  { background: rgba(59,130,246,0.15); color: #93c5fd; }
+.entity.accent-purple .entity-header { background: rgba(168,85,247,0.15); color: #d8b4fe; }
+.entity.accent-orange .entity-header { background: rgba(249,115,22,0.15); color: #fdba74; }
+.entity.accent-cyan  .entity-header  { background: rgba(6,182,212,0.15);  color: #67e8f9; }
+.entity.accent-red   .entity-header  { background: rgba(239,68,68,0.15);  color: #fca5a5; }
+
+.badge {
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+.badge-partition { background: #7c3aed; color: #e9d5ff; }
+.badge-mat-view  { background: #0e7490; color: #cffafe; }
+.badge-rls       { background: #b45309; color: #fef3c7; }
+
+.entity-cols {
+  padding: 8px 0;
+}
+.col-row {
+  display: flex;
+  align-items: center;
+  padding: 4px 14px;
+  font-size: 12px;
+  gap: 8px;
+  line-height: 1.4;
+  color: #cbd5e1;
+}
+.col-row:hover { background: rgba(255,255,255,0.04); }
+.col-name {
+  flex: 1;
+  font-family: 'Menlo', 'Monaco', monospace;
+}
+.col-name.pk   { color: #fbbf24; font-weight: 700; }
+.col-name.fk   { color: #60a5fa; }
+.col-name.idx  { color: #a78bfa; }
+.col-name.dn   { color: #34d399; } /* denormalized */
+.col-type {
+  font-size: 10px;
+  color: #64748b;
+  font-family: monospace;
+}
+.col-tag {
+  font-size: 9px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-weight: 600;
+}
+.tag-pk   { background: rgba(251,191,36,0.15);  color: #fbbf24; }
+.tag-fk   { background: rgba(96,165,250,0.15);  color: #60a5fa; }
+.tag-idx  { background: rgba(167,139,250,0.15); color: #a78bfa; }
+.tag-dn   { background: rgba(52,211,153,0.15);  color: #34d399; }
+.tag-part { background: rgba(239,68,68,0.15);   color: #f87171; }
+
+.rel-diagram {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: #0f172a;
+  border-radius: 8px;
+  padding: 16px 20px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+.rel-node {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 6px 14px;
+  font-weight: 600;
+  font-family: monospace;
+  color: #e2e8f0;
+}
+.rel-arrow {
+  color: #475569;
+  font-size: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.rel-cardinality {
+  font-size: 10px;
+  color: #64748b;
+}
+.divider {
+  height: 1px;
+  background: #1e293b;
+  margin: 2px 14px;
+}
+</style>
+
+<div class="erd-wrap">
+
+  <!-- Relationships -->
+  <div>
+    <div class="layer-label">Relationships</div>
+    <div class="rel-diagram">
+      <div class="rel-node">organizations</div>
+      <div class="rel-arrow">
+        <span>──1:N──▶</span>
+        <span class="rel-cardinality">has many</span>
+      </div>
+      <div class="rel-node">users</div>
+      <div class="rel-arrow">
+        <span>──1:N──▶</span>
+        <span class="rel-cardinality">has many</span>
+      </div>
+      <div class="rel-node">user_sessions</div>
+      <div class="rel-arrow">
+        <span>──1:N──▶</span>
+        <span class="rel-cardinality">contains</span>
+      </div>
+      <div class="rel-node">activity_events</div>
+      <div class="rel-arrow">
+        <span>◀──N:1──</span>
+        <span class="rel-cardinality">references</span>
+      </div>
+      <div class="rel-node">features</div>
+    </div>
+  </div>
+
+  <!-- Tenant Layer -->
+  <div>
+    <div class="layer-label">Tenant Layer</div>
+    <div class="erd-row">
+
+      <div class="entity accent-green">
+        <div class="entity-header">
+          🏢 organizations
+          <span class="badge badge-rls">RLS</span>
+        </div>
+        <div class="entity-cols">
+          <div class="col-row"><span class="col-name pk">id</span><span class="col-type">uuid</span><span class="col-tag tag-pk">PK</span></div>
+          <div class="col-row"><span class="col-name">name</span><span class="col-type">varchar(200)</span></div>
+          <div class="col-row"><span class="col-name">slug</span><span class="col-type">varchar(100)</span></div>
+          <div class="col-row"><span class="col-name">plan</span><span class="col-type">enum</span></div>
+          <div class="col-row"><span class="col-name">is_active</span><span class="col-type">boolean</span></div>
+          <div class="col-row"><span class="col-name">settings</span><span class="col-type">jsonb</span></div>
+          <div class="divider"></div>
+          <div class="col-row"><span class="col-name">created_at</span><span class="col-type">timestamptz</span></div>
+          <div class="col-row"><span class="col-name">updated_at</span><span class="col-type">timestamptz</span></div>
+        </div>
+      </div>
+
+      <div class="entity accent-blue">
+        <div class="entity-header">
+          👤 users
+          <span class="badge badge-rls">RLS</span>
+        </div>
+        <div class="entity-cols">
+          <div class="col-row"><span class="col-name pk">id</span><span class="col-type">uuid</span><span class="col-tag tag-pk">PK</span></div>
+          <div class="col-row"><span class="col-name fk">org_id</span><span class="col-type">uuid</span><span class="col-tag tag-fk">FK</span></div>
+          <div class="col-row"><span class="col-name">email</span><span class="col-type">varchar(255)</span></div>
+          <div class="col-row"><span class="col-name">display_name</span><span class="col-type">varchar(200)</span></div>
+          <div class="col-row"><span class="col-name">role</span><span class="col-type">enum</span></div>
+          <div class="col-row"><span class="col-name">is_active</span><span class="col-type">boolean</span></div>
+          <div class="col-row"><span class="col-name idx">last_seen_at</span><span class="col-type">timestamptz</span><span class="col-tag tag-idx">IDX</span></div>
+          <div class="divider"></div>
+          <div class="col-row"><span class="col-name">created_at</span><span class="col-type">timestamptz</span></div>
+          <div class="col-row"><span class="col-name">updated_at</span><span class="col-type">timestamptz</span></div>
+        </div>
+      </div>
+
+      <div class="entity accent-cyan">
+        <div class="entity-header">
+          🧩 features
+        </div>
+        <div class="entity-cols">
+          <div class="col-row"><span class="col-name pk">id</span><span class="col-type">uuid</span><span class="col-tag tag-pk">PK</span></div>
+          <div class="col-row"><span class="col-name idx">key</span><span class="col-type">varchar(100)</span><span class="col-tag tag-idx">UNIQ</span></div>
+          <div class="col-row"><span class="col-name">display_name</span><span class="col-type">varchar(200)</span></div>
+          <div class="col-row"><span class="col-name">description</span><span class="col-type">text</span></div>
+          <div class="col-row"><span class="col-name">category</span><span class="col-type">varchar(100)</span></div>
+          <div class="col-row"><span class="col-name">is_active</span><span class="col-type">boolean</span></div>
+          <div class="divider"></div>
+          <div class="col-row"><span class="col-name">created_at</span><span class="col-type">timestamptz</span></div>
+          <div class="col-row"><span class="col-name">updated_at</span><span class="col-type">timestamptz</span></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Activity Layer -->
+  <div>
+    <div class="layer-label">Activity Layer</div>
+    <div class="erd-row">
+
+      <div class="entity accent-purple">
+        <div class="entity-header">
+          🔐 user_sessions
+          <span class="badge badge-rls">RLS</span>
+        </div>
+        <div class="entity-cols">
+          <div class="col-row"><span class="col-name pk">id</span><span class="col-type">uuid</span><span class="col-tag tag-pk">PK</span></div>
+          <div class="col-row"><span class="col-name fk idx">user_id</span><span class="col-type">uuid</span><span class="col-tag tag-fk">FK</span></div>
+          <div class="col-row"><span class="col-name dn idx">org_id</span><span class="col-type">uuid</span><span class="col-tag tag-dn">DN</span></div>
+          <div class="col-row"><span class="col-name idx">started_at</span><span class="col-type">timestamptz</span><span class="col-tag tag-idx">IDX</span></div>
+          <div class="col-row"><span class="col-name">ended_at</span><span class="col-type">timestamptz</span></div>
+          <div class="col-row"><span class="col-name">duration_seconds</span><span class="col-type">int</span></div>
+          <div class="col-row"><span class="col-name">ip_address</span><span class="col-type">inet</span></div>
+          <div class="col-row"><span class="col-name">user_agent</span><span class="col-type">text</span></div>
+          <div class="col-row"><span class="col-name">auth_token_id</span><span class="col-type">varchar(255)</span></div>
+          <div class="divider"></div>
+          <div class="col-row"><span class="col-name">created_at</span><span class="col-type">timestamptz</span></div>
+        </div>
+      </div>
+
+      <div class="entity accent-orange">
+        <div class="entity-header">
+          ⚡ activity_events
+          <span class="badge badge-partition">PARTITIONED</span>
+          <span class="badge badge-rls">RLS</span>
+        </div>
+        <div class="entity-cols">
+          <div class="col-row"><span class="col-name pk">id</span><span class="col-type">uuid</span><span class="col-tag tag-pk">PK</span></div>
+          <div class="col-row"><span class="col-name fk idx">session_id</span><span class="col-type">uuid</span><span class="col-tag tag-fk">FK</span></div>
+          <div class="col-row"><span class="col-name dn idx">user_id</span><span class="col-type">uuid</span><span class="col-tag tag-dn">DN</span></div>
+          <div class="col-row"><span class="col-name dn idx">org_id</span><span class="col-type">uuid</span><span class="col-tag tag-dn">DN</span></div>
+          <div class="col-row"><span class="col-name fk idx">feature_id</span><span class="col-type">uuid</span><span class="col-tag tag-fk">FK</span></div>
+          <div class="col-row"><span class="col-name">action</span><span class="col-type">varchar(50)</span></div>
+          <div class="col-row"><span class="col-name">metadata</span><span class="col-type">jsonb</span></div>
+          <div class="col-row" style="background:rgba(239,68,68,0.08)"><span class="col-name" style="color:#f87171">occurred_at</span><span class="col-type">timestamptz</span><span class="col-tag tag-part">PART KEY</span></div>
+          <div class="divider"></div>
+          <div class="col-row" style="font-size:10px;color:#475569;font-style:italic">PARTITION BY RANGE (occurred_at)</div>
+          <div class="col-row" style="font-size:10px;color:#475569;font-style:italic">monthly: events_2025_01, events_2025_02…</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Aggregation Layer -->
+  <div>
+    <div class="layer-label">Aggregation Layer (Pre-computed)</div>
+    <div class="erd-row">
+
+      <div class="entity accent-red">
+        <div class="entity-header">
+          📊 activity_daily_summary
+          <span class="badge badge-mat-view">SUMMARY</span>
+        </div>
+        <div class="entity-cols">
+          <div class="col-row"><span class="col-name pk">id</span><span class="col-type">uuid</span><span class="col-tag tag-pk">PK</span></div>
+          <div class="col-row"><span class="col-name fk idx">org_id</span><span class="col-type">uuid</span><span class="col-tag tag-fk">FK</span></div>
+          <div class="col-row"><span class="col-name fk idx">user_id</span><span class="col-type">uuid</span><span class="col-tag tag-fk">FK</span></div>
+          <div class="col-row"><span class="col-name fk idx">feature_id</span><span class="col-type">uuid</span><span class="col-tag tag-fk">FK</span></div>
+          <div class="col-row"><span class="col-name idx">summary_date</span><span class="col-type">date</span><span class="col-tag tag-idx">IDX</span></div>
+          <div class="col-row"><span class="col-name">event_count</span><span class="col-type">int</span></div>
+          <div class="col-row"><span class="col-name">session_count</span><span class="col-type">int</span></div>
+          <div class="col-row"><span class="col-name">total_duration_sec</span><span class="col-type">int</span></div>
+          <div class="col-row"><span class="col-name">unique_actions</span><span class="col-type">int</span></div>
+          <div class="divider"></div>
+          <div class="col-row" style="font-size:10px;color:#475569;font-style:italic">UNIQUE (org_id, user_id, feature_id, date)</div>
+          <div class="col-row" style="font-size:10px;color:#475569;font-style:italic">Upserted via background job after writes</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Legend -->
+  <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:11px;color:#64748b;">
+    <span><span style="color:#fbbf24">■</span> PK — Primary Key</span>
+    <span><span style="color:#60a5fa">■</span> FK — Foreign Key</span>
+    <span><span style="color:#a78bfa">■</span> IDX — Indexed</span>
+    <span><span style="color:#34d399">■</span> DN — Denormalized (for perf)</span>
+    <span><span style="color:#f87171">■</span> PART KEY — Partition Key</span>
+  </div>
+
+</div>

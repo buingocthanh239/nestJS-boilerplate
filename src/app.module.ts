@@ -15,6 +15,13 @@ import { HttpExceptionFilter } from './core/filters/http-exception.filter';
 import { TransformInterceptor } from './core/interceptors/transform.interceptor';
 import { LoggerModule } from './core/logger/logger.module';
 import { VersionModule } from './modules/version/version.module';
+import { ActivityDashboardModule } from './modules/activity-dashboard/activity-dashboard.module';
+import { OrganizationsModule } from './modules/organizations/organizations.module';
+import { FeaturesModule } from './modules/features/features.module';
+import { AppUsersModule } from './modules/app-users/app-users.module';
+import { UserSessionsModule } from './modules/user-sessions/user-sessions.module';
+import { ActivityEventsModule } from './modules/activity-events/activity-events.module';
+import { ActivityDailySummaryModule } from './modules/activity-daily-summary/activity-daily-summary.module';
 
 @Module({
   imports: [
@@ -34,6 +41,13 @@ import { VersionModule } from './modules/version/version.module';
 
     //  api module
     CatModule,
+    OrganizationsModule,
+    FeaturesModule,
+    AppUsersModule,
+    UserSessionsModule,
+    ActivityEventsModule,
+    ActivityDailySummaryModule,
+    ActivityDashboardModule,
   ],
   providers: [
     {

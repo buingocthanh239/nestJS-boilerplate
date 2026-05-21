@@ -26,6 +26,7 @@
     "migration:revert": "npm run typeorm -- migration:revert -d src/database/data-source.ts",
     "migration:generate": "npm run typeorm -- migration:generate -d src/database/data-source.ts",
     "migration:create": "npm run typeorm -- migration:create",
+    "seed": "cross-env NODE_ENV=development TS_NODE_TRANSPILE_ONLY=true ts-node -r tsconfig-paths/register src/database/seeds/seed.ts",
     "typeorm:prod": "node ./node_modules/typeorm/cli.js",
     "migration:run:prod": "npm run typeorm:prod -- migration:run -d dist/database/data-source.js",
     "migration:revert:prod": "npm run typeorm:prod -- migration:revert -d dist/database/data-source.js",
